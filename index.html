@@ -154,7 +154,7 @@
         </section>
     </main>
 
-    <!-- МОДАЛЬНОЕ ОКНО: ПОКАЗ КОДА ПРИ ОТКРЫТИИ ЯЧЕЙКИ (БЕЗ ДУБЛИРОВАНИЯ НОМЕРА И БЕЗ КНОПКИ КОПИРОВАНИЯ) -->
+    <!-- МОДАЛЬНОЕ ОКНО: ПОКАЗ КОДА ПРИ ОТКРЫТИИ ЯЧЕЙКИ -->
     <div id="code-popup-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-950/85 backdrop-blur-md">
         <div class="glass-panel border-2 border-amber-400 rounded-3xl w-full max-w-md p-6 sm:p-7 text-center shadow-2xl pop-in relative overflow-hidden">
             <div class="absolute -top-12 -right-12 w-36 h-36 bg-amber-500/20 rounded-full blur-2xl"></div>
@@ -231,7 +231,7 @@
     <!-- Всплывающее уведомление (Toast) -->
     <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 bg-slate-950/95 border border-amber-400/70 text-white px-5 py-3 rounded-2xl shadow-2xl text-xs sm:text-sm font-bold flex items-center gap-2 opacity-0 pointer-events-none transition-all duration-300">
         <span id="toast-icon">✅</span>
-        <span id="toast-msg">Код скопирован!</span>
+        <span id="toast-msg">Уведомление</span>
     </div>
 
     <script>
@@ -330,7 +330,7 @@
         ];
 
         let gameState = {
-            days: [], // { number: 1..10, day: 16..25, code: "264", opened: false }
+            days: [], // { number: 1..10, day: 16..25, code: "263", opened: false }
             soundEnabled: true,
             victoryShown: false
         };
@@ -390,7 +390,8 @@
         }
 
         /**
-         * 10 настоящих новогодних и рождественских мелодий (музыкальная шкатулка / колокольчики через Tone.js)
+         * 10 настоящих новогодних и рождественских мелодий (музыкальная шкатулка / колокольчики через Tone.js),
+         * каждая звучит до логического музыкального завершения
          */
         let holidaySynth = null;
 
