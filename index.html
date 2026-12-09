@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Адвент-календарь 2027 для Юли</title>
+    <title>Адвент-календарь для Юли</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
     <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;700;900&family=JetBrains+Mono:wght@700;800&display=swap" rel="stylesheet">
@@ -143,7 +143,7 @@
 
             <div class="mb-6">
                 <p class="text-xs sm:text-sm text-slate-300">
-                    Нажимайте на праздничные ячейки от <b>№1</b> до <b>№10</b>, чтобы открыть секретный <b>код</b>!
+                    Нажимайте на праздничные ячейки от <b>№1</b> до <b>№10</b>, чтобы открыть секретный <b>КОД</b>!
                 </p>
             </div>
 
@@ -390,185 +390,150 @@
         }
 
         /**
-         * Новогодние звуковые эффекты через Audio объект (WAV-синтез в памяти, без голоса)
-         * 10 разных звуков: открытие двери, звон колокольчиков, хруст снега, бой курантов, шуршание бумаги и др.
+         * 10 настоящих новогодних и рождественских мелодий (музыкальная шкатулка / колокольчики через Tone.js)
          */
-        let currentSfxAudio = null;
-        const sfxUrlCache = new Map();
+        let holidaySynth = null;
 
-        function createWavBlobUrl(sampleRate, durationSec, renderSampleFn) {
-            const totalSamples = Math.floor(sampleRate * durationSec);
-            const buffer = new ArrayBuffer(44 + totalSamples * 2);
-            const view = new DataView(buffer);
-
-            const writeStr = (offset, str) => {
-                for (let i = 0; i < str.length; i++) view.setUint8(offset + i, str.charCodeAt(i));
-            };
-
-            writeStr(0, "RIFF");
-            view.setUint32(4, 36 + totalSamples * 2, true);
-            writeStr(8, "WAVE");
-            writeStr(12, "fmt ");
-            view.setUint32(16, 16, true);
-            view.setUint16(20, 1, true);
-            view.setUint16(22, 1, true);
-            view.setUint32(24, sampleRate, true);
-            view.setUint32(28, sampleRate * 2, true);
-            view.setUint16(32, 2, true);
-            view.setUint16(34, 16, true);
-            writeStr(36, "data");
-            view.setUint32(40, totalSamples * 2, true);
-
-            for (let i = 0; i < totalSamples; i++) {
-                const t = i / sampleRate;
-                const val = Math.max(-1, Math.min(1, renderSampleFn(t, durationSec)));
-                view.setInt16(44 + i * 2, val * 32767, true);
-            }
-
-            return URL.createObjectURL(new Blob([buffer], { type: "audio/wav" }));
-        }
-
-        function getFestiveSfxUrl(index) {
-            if (sfxUrlCache.has(index)) return sfxUrlCache.get(index);
-            const sr = 22050;
-            let url = "";
-
-            switch (index % 10) {
-                case 0: // 1. Скрип и щелчок открытия волшебной дверцы
-                    url = createWavBlobUrl(sr, 0.85, (t) => {
-                        const creak = Math.sin(2 * Math.PI * (240 + 180 * Math.sin(t * 22)) * t) * Math.exp(-t * 4) * 0.35;
-                        const latch = t > 0.55 ? Math.sin(2 * Math.PI * 1100 * (t - 0.55)) * Math.exp(-(t - 0.55) * 35) * 0.6 : 0;
-                        return creak + latch;
-                    });
-                    break;
-                case 1: // 2. Звон бубенцов саней Деда Мороза
-                    url = createWavBlobUrl(sr, 0.9, (t) => {
-                        const burst = Math.abs(Math.sin(Math.PI * t * 7));
-                        const bell1 = Math.sin(2 * Math.PI * 2637 * t);
-                        const bell2 = Math.sin(2 * Math.PI * 3520 * t);
-                        const bell3 = Math.sin(2 * Math.PI * 4186 * t);
-                        return (bell1 + bell2 + bell3) * 0.22 * burst * Math.exp(-t * 2.2);
-                    });
-                    break;
-                case 2: // 3. Хруст свежего морозного снега под шагами
-                    url = createWavBlobUrl(sr, 0.8, (t) => {
-                        const step1 = Math.exp(-Math.pow((t - 0.18) / 0.09, 2));
-                        const step2 = Math.exp(-Math.pow((t - 0.52) / 0.1, 2));
-                        const noise = (Math.random() * 2 - 1) * (0.6 + 0.4 * Math.sin(t * 95));
-                        return noise * (step1 + step2) * 0.55;
-                    });
-                    break;
-                case 3: // 4. Торжественный бой кремлёвских курантов
-                    url = createWavBlobUrl(sr, 1.3, (t) => {
-                        const f = 220;
-                        const s = Math.sin(2 * Math.PI * f * t) * 0.5 +
-                                  Math.sin(2 * Math.PI * f * 2 * t) * 0.3 +
-                                  Math.sin(2 * Math.PI * f * 2.5 * t) * 0.2 +
-                                  Math.sin(2 * Math.PI * f * 3 * t) * 0.15;
-                        return s * Math.exp(-t * 2.1) * 0.65;
-                    });
-                    break;
-                case 4: // 5. Шуршание подарочной обёрточной бумаги
-                    url = createWavBlobUrl(sr, 0.85, (t) => {
-                        const env = Math.sin(Math.PI * (t / 0.85)) * (0.5 + 0.5 * Math.sin(t * 48));
-                        const crinkle = (Math.random() * 2 - 1);
-                        return crinkle * env * 0.5;
-                    });
-                    break;
-                case 5: // 6. Перезвон хрустальных колокольчиков (арпеджио)
-                    url = createWavBlobUrl(sr, 1.0, (t) => {
-                        const notes = [1046.5, 1318.5, 1568.0, 2093.0];
-                        let sum = 0;
-                        notes.forEach((freq, idx) => {
-                            const dt = t - idx * 0.12;
-                            if (dt >= 0) {
-                                sum += Math.sin(2 * Math.PI * freq * dt) * Math.exp(-dt * 5.5) * 0.3;
-                            }
-                        });
-                        return sum;
-                    });
-                    break;
-                case 6: // 7. Волшебная звёздная пыльца (мерцающие переливы)
-                    url = createWavBlobUrl(sr, 0.95, (t) => {
-                        let sum = 0;
-                        for (let k = 0; k < 7; k++) {
-                            const dt = t - k * 0.08;
-                            if (dt >= 0) {
-                                const freq = 1400 + k * 280;
-                                sum += Math.sin(2 * Math.PI * freq * dt) * Math.exp(-dt * 9) * 0.22;
-                            }
-                        }
-                        return sum;
-                    });
-                    break;
-                case 7: // 8. Хлопок новогодней хлопушки и искры конфетти
-                    url = createWavBlobUrl(sr, 0.85, (t) => {
-                        const pop = (Math.random() * 2 - 1) * Math.exp(-t * 28) * 0.9;
-                        const sparkle = t > 0.12 ? (Math.random() * 2 - 1) * Math.exp(-(t - 0.12) * 5) * 0.25 : 0;
-                        return pop + sparkle;
-                    });
-                    break;
-                case 8: // 9. Мелодия музыкальной шкатулки
-                    url = createWavBlobUrl(sr, 1.05, (t) => {
-                        const notes = [1568.0, 1318.5, 1318.5, 1396.9, 1174.7, 1174.7, 1046.5];
-                        let sum = 0;
-                        notes.forEach((freq, idx) => {
-                            const dt = t - idx * 0.13;
-                            if (dt >= 0) {
-                                sum += Math.sin(2 * Math.PI * freq * dt) * Math.exp(-dt * 6.5) * 0.28;
-                            }
-                        });
-                        return sum;
-                    });
-                    break;
-                case 9: // 10. Праздничный аккорд с курантами и колокольчиками
-                    url = createWavBlobUrl(sr, 1.3, (t) => {
-                        const chime = Math.sin(2 * Math.PI * 330 * t) * Math.exp(-t * 2.2) * 0.4;
-                        const chord = (
-                            Math.sin(2 * Math.PI * 1046.5 * t) +
-                            Math.sin(2 * Math.PI * 1318.5 * t) +
-                            Math.sin(2 * Math.PI * 1568.0 * t) +
-                            Math.sin(2 * Math.PI * 2093.0 * t)
-                        ) * Math.exp(-t * 3.2) * 0.18;
-                        return chime + chord;
-                    });
-                    break;
-            }
-
-            sfxUrlCache.set(index, url);
-            return url;
-        }
+        const NEW_YEAR_MELODIES = [
+            // 1. Jingle Bells (Полный припев с завершением)
+            [
+                { n: "E5", d: 0.22 }, { n: "E5", d: 0.22 }, { n: "E5", d: 0.44 },
+                { n: "E5", d: 0.22 }, { n: "E5", d: 0.22 }, { n: "E5", d: 0.44 },
+                { n: "E5", d: 0.22 }, { n: "G5", d: 0.22 }, { n: "C5", d: 0.32 }, { n: "D5", d: 0.14 }, { n: "E5", d: 0.75 },
+                { n: "F5", d: 0.22 }, { n: "F5", d: 0.22 }, { n: "F5", d: 0.32 }, { n: "F5", d: 0.14 },
+                { n: "F5", d: 0.22 }, { n: "E5", d: 0.22 }, { n: "E5", d: 0.22 }, { n: "E5", d: 0.12 }, { n: "E5", d: 0.12 },
+                { n: "G5", d: 0.22 }, { n: "G5", d: 0.22 }, { n: "F5", d: 0.22 }, { n: "D5", d: 0.22 }, { n: "C5", d: 0.85 }
+            ],
+            // 2. В лесу родилась ёлочка (Полный куплет)
+            [
+                { n: "C5", d: 0.28 }, { n: "A5", d: 0.28 }, { n: "A5", d: 0.28 }, { n: "G5", d: 0.28 },
+                { n: "A5", d: 0.28 }, { n: "F5", d: 0.28 }, { n: "C5", d: 0.28 }, { n: "C5", d: 0.36 },
+                { n: "C5", d: 0.28 }, { n: "A5", d: 0.28 }, { n: "A5", d: 0.28 }, { n: "Bb5", d: 0.28 },
+                { n: "G5", d: 0.28 }, { n: "C6", d: 0.65 },
+                { n: "C6", d: 0.28 }, { n: "D5", d: 0.28 }, { n: "D5", d: 0.28 }, { n: "Bb5", d: 0.28 },
+                { n: "Bb5", d: 0.28 }, { n: "A5", d: 0.28 }, { n: "G5", d: 0.28 }, { n: "F5", d: 0.36 },
+                { n: "C5", d: 0.28 }, { n: "A5", d: 0.28 }, { n: "A5", d: 0.28 }, { n: "G5", d: 0.28 },
+                { n: "A5", d: 0.28 }, { n: "F5", d: 0.85 }
+            ],
+            // 3. Щедрик (Carol of the Bells — основная тема и каскад)
+            [
+                { n: "Bb4", d: 0.24 }, { n: "A4", d: 0.13 }, { n: "Bb4", d: 0.13 }, { n: "G4", d: 0.24 },
+                { n: "Bb4", d: 0.24 }, { n: "A4", d: 0.13 }, { n: "Bb4", d: 0.13 }, { n: "G4", d: 0.24 },
+                { n: "Bb4", d: 0.24 }, { n: "A4", d: 0.13 }, { n: "Bb4", d: 0.13 }, { n: "G4", d: 0.24 },
+                { n: "Bb4", d: 0.24 }, { n: "A4", d: 0.13 }, { n: "Bb4", d: 0.13 }, { n: "G4", d: 0.24 },
+                { n: "D5", d: 0.24 }, { n: "C5", d: 0.13 }, { n: "D5", d: 0.13 }, { n: "Bb4", d: 0.24 },
+                { n: "D5", d: 0.24 }, { n: "C5", d: 0.13 }, { n: "D5", d: 0.13 }, { n: "Bb4", d: 0.24 },
+                { n: "G5", d: 0.24 }, { n: "G5", d: 0.13 }, { n: "G5", d: 0.13 }, { n: "F5", d: 0.13 }, { n: "Eb5", d: 0.13 },
+                { n: "D5", d: 0.24 }, { n: "D5", d: 0.13 }, { n: "D5", d: 0.13 }, { n: "C5", d: 0.13 }, { n: "Bb4", d: 0.13 },
+                { n: "G4", d: 0.85 }
+            ],
+            // 4. Маленькой ёлочке холодно зимой (Полный куплет)
+            [
+                { n: "G5", d: 0.24 }, { n: "E5", d: 0.24 }, { n: "E5", d: 0.24 }, { n: "G5", d: 0.24 },
+                { n: "E5", d: 0.24 }, { n: "E5", d: 0.24 }, { n: "G5", d: 0.20 }, { n: "F5", d: 0.20 },
+                { n: "E5", d: 0.20 }, { n: "D5", d: 0.20 }, { n: "C5", d: 0.55 },
+                { n: "A5", d: 0.24 }, { n: "C6", d: 0.24 }, { n: "A5", d: 0.24 }, { n: "G5", d: 0.24 },
+                { n: "E5", d: 0.24 }, { n: "E5", d: 0.24 }, { n: "G5", d: 0.20 }, { n: "F5", d: 0.20 },
+                { n: "E5", d: 0.20 }, { n: "D5", d: 0.20 }, { n: "C5", d: 0.85 }
+            ],
+            // 5. We Wish You a Merry Christmas (Полная строфа с финалом)
+            [
+                { n: "D5", d: 0.24 }, { n: "G5", d: 0.24 }, { n: "G5", d: 0.13 }, { n: "A5", d: 0.13 },
+                { n: "G5", d: 0.13 }, { n: "F#5", d: 0.13 }, { n: "E5", d: 0.24 }, { n: "E5", d: 0.24 },
+                { n: "E5", d: 0.24 }, { n: "A5", d: 0.24 }, { n: "A5", d: 0.13 }, { n: "B5", d: 0.13 },
+                { n: "A5", d: 0.13 }, { n: "G5", d: 0.13 }, { n: "F#5", d: 0.24 }, { n: "D5", d: 0.24 },
+                { n: "D5", d: 0.24 }, { n: "B5", d: 0.24 }, { n: "B5", d: 0.13 }, { n: "C6", d: 0.13 },
+                { n: "B5", d: 0.13 }, { n: "A5", d: 0.13 }, { n: "G5", d: 0.24 }, { n: "E5", d: 0.24 },
+                { n: "D5", d: 0.13 }, { n: "D5", d: 0.13 }, { n: "E5", d: 0.24 }, { n: "A5", d: 0.24 },
+                { n: "F#5", d: 0.24 }, { n: "G5", d: 0.85 }
+            ],
+            // 6. Танец Феи Драже (Щелкунчик — завершённая музыкальная фраза)
+            [
+                { n: "G5", d: 0.16 }, { n: "E5", d: 0.16 }, { n: "G5", d: 0.28 }, { n: "F#5", d: 0.28 },
+                { n: "D#5", d: 0.28 }, { n: "E5", d: 0.28 }, { n: "D5", d: 0.16 }, { n: "D5", d: 0.16 }, { n: "D5", d: 0.34 },
+                { n: "C#5", d: 0.16 }, { n: "C#5", d: 0.16 }, { n: "C#5", d: 0.34 },
+                { n: "C5", d: 0.16 }, { n: "C5", d: 0.16 }, { n: "C5", d: 0.34 },
+                { n: "B4", d: 0.16 }, { n: "E5", d: 0.16 }, { n: "C5", d: 0.16 }, { n: "E5", d: 0.16 }, { n: "B4", d: 0.85 }
+            ],
+            // 7. Deck the Halls (Две полные фразы до тоники)
+            [
+                { n: "G5", d: 0.30 }, { n: "F5", d: 0.14 }, { n: "E5", d: 0.22 }, { n: "D5", d: 0.22 },
+                { n: "C5", d: 0.22 }, { n: "D5", d: 0.22 }, { n: "E5", d: 0.22 }, { n: "C5", d: 0.24 },
+                { n: "D5", d: 0.14 }, { n: "E5", d: 0.14 }, { n: "F5", d: 0.14 }, { n: "D5", d: 0.14 },
+                { n: "E5", d: 0.30 }, { n: "D5", d: 0.14 }, { n: "C5", d: 0.22 }, { n: "B4", d: 0.22 }, { n: "C5", d: 0.85 }
+            ],
+            // 8. Тихая ночь (Silent Night — полный куплет до разрешения)
+            [
+                { n: "G4", d: 0.36 }, { n: "A4", d: 0.16 }, { n: "G4", d: 0.26 }, { n: "E4", d: 0.52 },
+                { n: "G4", d: 0.36 }, { n: "A4", d: 0.16 }, { n: "G4", d: 0.26 }, { n: "E4", d: 0.52 },
+                { n: "D5", d: 0.42 }, { n: "D5", d: 0.22 }, { n: "B4", d: 0.55 },
+                { n: "C5", d: 0.42 }, { n: "C5", d: 0.22 }, { n: "G4", d: 0.55 },
+                { n: "A4", d: 0.42 }, { n: "A4", d: 0.22 }, { n: "C5", d: 0.36 }, { n: "B4", d: 0.16 }, { n: "A4", d: 0.26 },
+                { n: "G4", d: 0.36 }, { n: "A4", d: 0.16 }, { n: "G4", d: 0.26 }, { n: "E4", d: 0.85 }
+            ],
+            // 9. O Tannenbaum (О ёлочка — полный куплет)
+            [
+                { n: "C5", d: 0.22 }, { n: "F5", d: 0.32 }, { n: "F5", d: 0.15 }, { n: "F5", d: 0.36 },
+                { n: "G5", d: 0.22 }, { n: "A5", d: 0.32 }, { n: "A5", d: 0.15 }, { n: "A5", d: 0.42 },
+                { n: "A5", d: 0.18 }, { n: "G5", d: 0.18 }, { n: "A5", d: 0.18 }, { n: "Bb5", d: 0.34 },
+                { n: "E5", d: 0.34 }, { n: "G5", d: 0.34 }, { n: "F5", d: 0.85 }
+            ],
+            // 10. Auld Lang Syne (Старый добрый Новый год — полная строфа)
+            [
+                { n: "C5", d: 0.26 }, { n: "F5", d: 0.38 }, { n: "F5", d: 0.18 }, { n: "F5", d: 0.26 },
+                { n: "A5", d: 0.26 }, { n: "G5", d: 0.38 }, { n: "F5", d: 0.18 }, { n: "G5", d: 0.26 }, { n: "A5", d: 0.26 },
+                { n: "F5", d: 0.38 }, { n: "F5", d: 0.18 }, { n: "A5", d: 0.26 }, { n: "C6", d: 0.26 }, { n: "D6", d: 0.65 },
+                { n: "D6", d: 0.26 }, { n: "C6", d: 0.38 }, { n: "A5", d: 0.18 }, { n: "A5", d: 0.26 }, { n: "F5", d: 0.26 },
+                { n: "G5", d: 0.38 }, { n: "F5", d: 0.18 }, { n: "G5", d: 0.26 }, { n: "A5", d: 0.26 },
+                { n: "F5", d: 0.38 }, { n: "D5", d: 0.18 }, { n: "D5", d: 0.26 }, { n: "C5", d: 0.26 }, { n: "F5", d: 0.90 }
+            ]
+        ];
 
         /**
-         * Воспроизведение только новогоднего звукового эффекта через Audio объект
+         * Воспроизведение настоящей новогодней мелодии для выбранной ячейки
          */
-        function playHolidaySoundEffect(cellIndex) {
-            if (!gameState.soundEnabled) return;
+        async function playHolidaySoundEffect(cellIndex) {
+            if (!gameState.soundEnabled || typeof Tone === "undefined") return;
 
             try {
-                if (currentSfxAudio) {
-                    currentSfxAudio.pause();
-                    currentSfxAudio.currentTime = 0;
+                await Tone.start();
+
+                if (holidaySynth) {
+                    holidaySynth.releaseAll();
+                    holidaySynth.dispose();
                 }
-                const audioUrl = getFestiveSfxUrl(cellIndex);
-                const audio = new Audio(audioUrl);
-                audio.volume = 0.85;
-                currentSfxAudio = audio;
-                audio.play().catch(err => console.warn("Не удалось воспроизвести звук:", err));
+
+                holidaySynth = new Tone.PolySynth(Tone.Synth, {
+                    oscillator: { type: "sine" },
+                    envelope: {
+                        attack: 0.015,
+                        decay: 0.35,
+                        sustain: 0.15,
+                        release: 0.9
+                    }
+                }).toDestination();
+                holidaySynth.volume.value = -6;
+
+                const melody = NEW_YEAR_MELODIES[cellIndex % NEW_YEAR_MELODIES.length];
+                let currentTime = Tone.now() + 0.03;
+
+                melody.forEach((step) => {
+                    holidaySynth.triggerAttackRelease(step.n, step.d * 0.9, currentTime);
+                    currentTime += step.d;
+                });
             } catch (e) {
-                console.warn("Ошибка звукового эффекта:", e);
+                console.warn("Ошибка воспроизведения новогодней мелодии:", e);
             }
         }
 
         function toggleSound() {
             gameState.soundEnabled = !gameState.soundEnabled;
-            if (!gameState.soundEnabled && currentSfxAudio) {
-                currentSfxAudio.pause();
-                currentSfxAudio.currentTime = 0;
+            if (!gameState.soundEnabled && holidaySynth) {
+                holidaySynth.releaseAll();
             }
             updateSoundUI();
             saveGame();
-            showToast(gameState.soundEnabled ? "🔊 Новогодние звуки включены" : "🔇 Звук выключен");
+            showToast(gameState.soundEnabled ? "🔊 Новогодние мелодии включены" : "🔇 Звук выключен");
         }
 
         function updateSoundUI() {
